@@ -529,11 +529,13 @@ function escapeForAttr(text) {
 
 // ===== Voice Functions =====
 let currentAudio = null;
+let audioCache = new Map(); // Cache audio for better playback
 
 async function playVoice(btn, text, emotion = 'loving') {
     // Stop any currently playing audio
     if (currentAudio) {
         currentAudio.pause();
+        currentAudio.currentTime = 0;
         currentAudio = null;
         document.querySelectorAll('.voice-play-btn').forEach(b => {
             b.innerHTML = '<i class="fas fa-volume-up"></i>';
@@ -551,34 +553,60 @@ async function playVoice(btn, text, emotion = 'loving') {
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         btn.classList.add('loading');
         
-        // Call TTS API with emotion for consistent tone
-        const response = await fetch(`${API_BASE_URL}/voice/synthesize?text=${encodeURIComponent(text)}&emotion=${emotion}`, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${state.token}`
-            }
-        });
+        // Create cache key
+        const cacheKey = `${text}_${emotion}`;
+        let audioUrl;
         
-        if (!response.ok) {
-            throw new Error('Failed to generate voice');
+        // Check cache first
+        if (audioCache.has(cacheKey)) {
+            audioUrl = audioCache.get(cacheKey);
+        } else {
+            // Call TTS API with emotion for consistent tone
+            const response = await fetch(`${API_BASE_URL}/voice/synthesize?text=${encodeURIComponent(text)}&emotion=${emotion}`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${state.token}`
+                }
+            });
+            
+            if (!response.ok) {
+                throw new Error('Failed to generate voice');
+            }
+            
+            const audioBlob = await response.blob();
+            audioUrl = URL.createObjectURL(audioBlob);
+            
+            // Cache the audio URL
+            audioCache.set(cacheKey, audioUrl);
+            
+            // Limit cache size to 20 items
+            if (audioCache.size > 20) {
+                const firstKey = audioCache.keys().next().value;
+                URL.revokeObjectURL(audioCache.get(firstKey));
+                audioCache.delete(firstKey);
+            }
         }
         
-        const audioBlob = await response.blob();
-        const audioUrl = URL.createObjectURL(audioBlob);
-        
         currentAudio = new Audio(audioUrl);
+        
+        // IMPORTANT: Wait for audio to be fully loaded before playing
+        await new Promise((resolve, reject) => {
+            currentAudio.oncanplaythrough = resolve;
+            currentAudio.onerror = reject;
+            currentAudio.load(); // Force load
+        });
         
         btn.innerHTML = '<i class="fas fa-pause"></i>';
         btn.classList.remove('loading');
         btn.classList.add('playing');
         
-        currentAudio.play();
+        // Now play the fully loaded audio
+        await currentAudio.play();
         
         currentAudio.onended = () => {
             btn.innerHTML = '<i class="fas fa-volume-up"></i>';
             btn.classList.remove('playing');
             currentAudio = null;
-            URL.revokeObjectURL(audioUrl);
         };
         
     } catch (error) {

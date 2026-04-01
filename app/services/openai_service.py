@@ -221,43 +221,52 @@ class OpenAIService:
     
     def _make_speech_natural(self, text: str, emotion: str = "neutral") -> str:
         """
-        Preprocess text to make TTS sound more human-like:
-        - Add natural pauses with commas and ellipsis
-        - Stretch emotional words (like "Oyeee" → "Oyeeee")
-        - Add breathing pauses after pet names
-        - Make exclamations more expressive
+        Advanced text preprocessing for ultra-realistic TTS.
+        Uses voice_config.py for comprehensive word/phrase mappings.
+        Includes Hindi/Hinglish pronunciation fixes.
         """
         import re
+        from app.services.voice_config import (
+            STRETCH_WORDS, PET_NAMES, GREETINGS, 
+            PAUSE_CONNECTORS, HINDI_PRONUNCIATION,
+            get_text_modifications
+        )
         
         processed = text
         
-        # 1. Stretch excited/emotional words (repeat vowels)
-        # Words like "Oye", "Hey", "Aww", "Ohh", etc.
-        stretch_words = {
-            r'\b[Oo]ye\b': 'Oyeee',
-            r'\b[Hh]ey\b': 'Heyyy',
-            r'\b[Aa]ww\b': 'Awww',
-            r'\b[Oo]hh?\b': 'Ohhh',
-            r'\b[Aa]hh?\b': 'Ahhh',
-            r'\b[Hh]mm\b': 'Hmmm',
-            r'\b[Yy]aaa?r\b': 'Yaaaar',
-            r'\b[Nn]aa?\b': 'Naaa',
-            r'\b[Hh]aan?\b': 'Haaan',
-            r'\b[Ss]uno\b': 'Sunoo',
-            r'\b[Aa]ccha\b': 'Acchaa',
-            r'\b[Kk]ya\b': 'Kyaaa',
-            r'\b[Ww]ow\b': 'Wowww',
-            r'\b[Ss]o\s': 'Sooo ',
-        }
+        # 0. Remove emojis first
+        emoji_pattern = re.compile(
+            "["
+            u"\U0001F600-\U0001F64F"
+            u"\U0001F300-\U0001F5FF"
+            u"\U0001F680-\U0001F6FF"
+            u"\U0001F1E0-\U0001F1FF"
+            u"\U00002702-\U000027B0"
+            u"\U000024C2-\U0001F251"
+            u"\U0001f926-\U0001f937"
+            u"\u2640-\u2642"
+            u"\u2600-\u2B55"
+            u"\u200d"
+            u"\ufe0f"
+            "]+",
+            flags=re.UNICODE
+        )
+        processed = emoji_pattern.sub('', processed).strip()
         
-        for pattern, replacement in stretch_words.items():
+        if not processed:
+            return "Hmm..."
+        
+        # 1. FIX HINDI/HINGLISH PRONUNCIATION FIRST (most important!)
+        # Convert Hindi words to phonetic English that TTS pronounces correctly
+        for pattern, phonetic in HINDI_PRONUNCIATION.items():
+            processed = re.sub(pattern, phonetic, processed, flags=re.IGNORECASE)
+        
+        # 2. Stretch emotional words using config
+        for pattern, replacement in STRETCH_WORDS.items():
             processed = re.sub(pattern, replacement, processed)
         
-        # 2. Add pauses after pet names (comma + space makes TTS pause)
-        pet_names = ['jaan', 'baby', 'babu', 'jaanu', 'sweetheart', 'love', 
-                     'darling', 'honey', 'shona', 'raja', 'meri jaan']
-        for name in pet_names:
-            # Add pause after pet name if not already followed by punctuation
+        # 3. Add natural pauses after pet names
+        for name in PET_NAMES:
             processed = re.sub(
                 rf'\b({name})\b(?![,.\?!])',
                 r'\1,',
@@ -265,52 +274,60 @@ class OpenAIService:
                 flags=re.IGNORECASE
             )
         
-        # 3. Add breathing pauses (ellipsis) for longer sentences
-        # Break at natural points: after "and", "but", "so", before "because"
-        connectors = {
-            r'\s+and\s+': '... and ',
-            r'\s+but\s+': '... but ',
-            r'\s+because\s+': '... because ',
-            r'\s+though\s+': '... though ',
-            r'\s+lekin\s+': '... lekin ',
-            r'\s+aur\s+': '... aur ',
-            r'\s+kyunki\s+': '... kyunki ',
-        }
-        
-        # Only add breaks if sentence is long enough
-        if len(processed) > 60:
-            for pattern, replacement in connectors.items():
+        # 4. Add thoughtful pauses at natural breakpoints using config
+        if len(processed) > 50:
+            for pattern, replacement in PAUSE_CONNECTORS.items():
                 processed = re.sub(pattern, replacement, processed, count=1)
         
-        # 4. Make questions more expressive (add slight pause before ?)
-        processed = re.sub(r'(\w)\?', r'\1...?', processed)
+        # 5. Add gentle pause before questions
+        processed = re.sub(r'(\w)\?', r'\1 ?', processed)
         
-        # 5. Add pause after greetings
-        greetings = ['Hi', 'Hello', 'Hey', 'Hii', 'Heyyy']
-        for greeting in greetings:
+        # 6. Soften exclamations (too many ! sounds robotic)
+        processed = re.sub(r'!{2,}', '!', processed)
+        
+        # 7. Add breathing pause after greetings using config
+        for greeting in GREETINGS:
             processed = re.sub(
-                rf'^({greeting})(?![,.])\s',
-                r'\1... ',
+                rf'^({greeting})(?![,.])\s*',
+                r'\1, ',
                 processed
             )
         
-        # 6. Emotion-specific enhancements
-        if emotion in ['loving', 'romantic', 'caring']:
-            # Softer, more drawn out endings
-            processed = re.sub(r'(\w)\.(\s|$)', r'\1...\2', processed)
+        # 8. Emotion-specific natural enhancements using config
+        mods = get_text_modifications(emotion)
         
-        elif emotion in ['excited', 'happy', 'playful']:
-            # More energetic - multiple exclamations
-            processed = re.sub(r'!+', '!!', processed)
+        if mods.get('add_trailing') or emotion in ['loving', 'romantic', 'caring']:
+            # Softer endings with trailing voice
+            processed = re.sub(r'\.(\s|$)', r'...\1', processed)
         
-        elif emotion == 'shy':
-            # More hesitation
-            processed = re.sub(r'^(\w)', r'Umm... \1', processed, count=1)
+        if mods.get('stretch_you') or emotion in ['loving', 'romantic']:
+            # Add warmth to "you"
+            processed = re.sub(r'\byou\b', 'youu', processed, count=2)
+            
+        if emotion in ['excited', 'happy']:
+            # Energetic but not robotic - speed handles this
+            pass
+            
+        if emotion in ['sad', 'missing']:
+            # More pauses, trailing thoughts
+            if not mods.get('add_trailing'):
+                processed = re.sub(r'\.(\s|$)', r'...\1', processed)
+            
+        if mods.get('stretch_teasing') or emotion == 'playful':
+            # Teasing tone - slight stretches
+            processed = re.sub(r'\b([Nn]o)\b', r'Nooo', processed, count=1)
+            processed = re.sub(r'\b([Yy]es)\b', r'Yesss', processed, count=1)
+            
+        if mods.get('add_hesitation') or emotion == 'shy':
+            # Hesitant start
+            if not processed.startswith(('Um', 'Uh', 'Well', 'Hmm')):
+                processed = 'Um, ' + processed
         
-        # 7. Clean up excessive punctuation
+        # 9. Clean up multiple punctuation
         processed = re.sub(r'\.{4,}', '...', processed)
         processed = re.sub(r',{2,}', ',', processed)
         processed = re.sub(r'\s{2,}', ' ', processed)
+        processed = re.sub(r'\s+([,.\?!])', r'\1', processed)
         
         return processed.strip()
     
@@ -321,44 +338,33 @@ class OpenAIService:
         voice: str = "nova"
     ) -> bytes:
         """
-        Synthesize with romantic presets and natural speech patterns
+        Ultra-realistic romantic voice synthesis using voice_config.py
         
-        Emotions affect speed and natural pauses:
-        - loving/romantic: slower with soft endings
-        - flirty/playful: normal with energy
-        - excited: faster with emphasis
-        - sad/caring: slower with pauses
-        - whispering: very slow, intimate
+        Features:
+        - Emotion-locked: Same tone throughout the sentence
+        - Research-based word stretching and pauses
+        - Optimized speed per emotion
+        - Smart voice selection (nova vs shimmer)
         """
-        emotion_speeds = {
-            "loving": 0.88,      # Slower, more intimate
-            "romantic": 0.85,   # Even slower for romantic
-            "flirty": 0.95,
-            "caring": 0.88,
-            "whispering": 0.80,  # Very slow, soft
-            "excited": 1.05,
-            "happy": 1.0,
-            "sad": 0.82,
-            "playful": 0.95,
-            "shy": 0.85,
-            "neutral": 0.92,
-        }
+        from app.services.voice_config import (
+            EMOTION_SETTINGS, get_voice_settings, 
+            should_use_shimmer, get_speed_adjustment
+        )
         
-        # Voice selection based on emotion
-        emotion_voices = {
-            "loving": "nova",      # Warm, expressive
-            "romantic": "nova",
-            "whispering": "shimmer",  # Softer, gentler
-            "caring": "nova",
-            "shy": "shimmer",
-            "sad": "shimmer",
-            "default": "nova"
-        }
+        # Get settings from config
+        settings = get_voice_settings(emotion)
+        base_speed = settings["speed"]
         
-        speed = emotion_speeds.get(emotion, 0.92)
-        selected_voice = emotion_voices.get(emotion, voice)
+        # Adjust speed based on text length
+        speed = get_speed_adjustment(len(text), base_speed)
         
-        # Make the text sound more natural with pauses and stretching
+        # Smart voice selection
+        if should_use_shimmer(emotion, text):
+            selected_voice = "shimmer"
+        else:
+            selected_voice = settings["voice"]
+        
+        # Process text for natural speech patterns
         natural_text = self._make_speech_natural(text, emotion)
         
         return await self.synthesize_speech(
