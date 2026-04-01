@@ -1,0 +1,48 @@
+# FastAPI
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.9
+
+# OpenAI
+openai>=1.12.0
+
+# Supabase
+supabase>=2.3.0
+
+# Firebase
+firebase-admin>=6.4.0
+
+# Utils
+python-dotenv>=1.0.0
+pydantic>=2.6.0
+pydantic-settings>=2.1.0
+httpx>=0.26.0
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+email-validator>=2.0.0
+
+# Async
+aiohttp>=3.9.0
+
+# Scheduler for proactive messages
+apscheduler>=3.10.0
+
+# Security & Rate Limiting
+slowapi>=0.1.9
+
+# Logging
+structlog>=24.1.0
+python-json-logger>=2.0.7
+
+# Caching (optional but recommended)
+redis>=5.0.0
+
+# Monitoring (optional)
+prometheus-fastapi-instrumentator>=6.1.0
+sentry-sdk[fastapi]>=1.40.0
+
+# Voice / TTS
+edge-tts>=6.1.0
+
+# Testing
+requests>=2.31.0
