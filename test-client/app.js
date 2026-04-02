@@ -561,8 +561,8 @@ async function playVoice(btn, text, emotion = 'loving') {
         if (audioCache.has(cacheKey)) {
             audioUrl = audioCache.get(cacheKey);
         } else {
-            // Call TTS API with emotion for consistent tone
-            const response = await fetch(`${API_BASE_URL}/voice/synthesize?text=${encodeURIComponent(text)}&emotion=${emotion}`, {
+            // Use OpenAI TTS with Hindi Phonetic Correction Layer!
+            const response = await fetch(`${API_BASE_URL}/voice/synthesize?text=${encodeURIComponent(text)}&emotion=${emotion}&voice=nova&tts_engine=openai`, {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${state.token}`

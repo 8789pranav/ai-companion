@@ -341,6 +341,7 @@ class OpenAIService:
         Ultra-realistic romantic voice synthesis using voice_config.py
         
         Features:
+        - Hindi phonetic correction for native pronunciation
         - Emotion-locked: Same tone throughout the sentence
         - Research-based word stretching and pauses
         - Optimized speed per emotion
@@ -350,6 +351,14 @@ class OpenAIService:
             EMOTION_SETTINGS, get_voice_settings, 
             should_use_shimmer, get_speed_adjustment
         )
+        from app.services.hindi_phonetic import hindi_corrector
+        
+        # FIRST: Fix Hindi pronunciation for OpenAI TTS
+        # This converts Hindi words to phonetic English that OpenAI pronounces correctly
+        text = hindi_corrector.convert_to_phonetic(text)
+        text = hindi_corrector.add_emotion_markers(text, emotion)
+        
+        print(f"[OpenAI TTS] Phonetic text: {text[:100]}...")
         
         # Get settings from config
         settings = get_voice_settings(emotion)

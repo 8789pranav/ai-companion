@@ -7,6 +7,14 @@ class Settings(BaseSettings):
     # OpenAI
     openai_api_key: str
     
+    # Sarvam AI (Best Hindi TTS)
+    sarvam_api_key: str = ""
+    
+    # AWS Polly
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    aws_region: str = "us-east-1"
+    
     # Supabase
     supabase_url: str
     supabase_key: str

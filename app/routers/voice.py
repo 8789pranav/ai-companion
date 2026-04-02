@@ -11,7 +11,7 @@ from app.services.memory_service import memory_service
 from app.services.voice_pipeline import voice_pipeline
 from app.services.auth_service import direct_auth_service
 from app.services.edge_tts_service import edge_tts_service
-from app.services.elevenlabs_service import elevenlabs_service
+from app.services.sarvam_service import sarvam_service
 
 router = APIRouter(prefix="/voice", tags=["Voice"])
 
@@ -66,31 +66,33 @@ async def transcribe_audio(
 @router.post("/synthesize")
 async def synthesize_speech(
     text: str,
-    voice: str = "nova",
+    voice: str = "ishita",
     emotion: str = "loving",
-    tts_engine: str = Query("openai", description="TTS engine: openai (best for Hinglish), edge (free), elevenlabs (premium)"),
+    tts_engine: str = Query("sarvam", description="TTS engine: sarvam (BEST Hindi!), edge (free), openai (English)"),
     user = Depends(get_current_user)
 ):
     """
-    Convert text to natural, human-like romantic speech
+    Convert text to natural, human-like romantic speech with emotions
     
     TTS Engines:
-    1. **OpenAI TTS (RECOMMENDED)** - Best for Hinglish, natural voice
-       - Voices: nova (warm female), shimmer (soft), alloy (clear)
-       - Uses your existing OpenAI API key
-       - Handles Hindi-English mix perfectly!
+    1. **Sarvam AI Bulbul V3 (BEST FOR HINDI!)** - India's best TTS
+       - 35+ natural voices with emotions
+       - Perfect Hindi/Hinglish pronunciation
+       - Voices: ishita (dynamic), priya (soft), kavya (sweet)
+       - ₹1,000 free credits to start!
     
-    2. **Edge TTS (FREE)** - Good but less natural Hindi
-       - Voices: swara, pallavi, anusha
+    2. **Edge TTS (FREE)** - Native Hindi voice
+       - Voice: swara (hi-IN-SwaraNeural)
+       - Good Hindi, but less emotional
     
-    3. **ElevenLabs (PREMIUM)** - Ultra-realistic (requires separate API key)
-       - Voices: rachel, bella, elli
+    3. **OpenAI TTS** - Good for English only
+       - Voices: nova, shimmer
     
     Parameters:
-    - text: Text to convert
-    - voice: Voice name (nova, shimmer for OpenAI; swara for Edge)
-    - emotion: loving, romantic, flirty, caring, whispering, etc.
-    - tts_engine: openai, edge, or elevenlabs
+    - text: Text to convert (Hindi/Hinglish)
+    - voice: ishita, priya, kavya for Sarvam; swara for Edge
+    - emotion: loving, romantic, flirty, caring, playful, shy, etc.
+    - tts_engine: sarvam (recommended), edge, or openai
     """
     
     if not text or len(text) > 4096:
@@ -100,48 +102,61 @@ async def synthesize_speech(
         )
     
     try:
-        # USE PASSED EMOTION DIRECTLY - no re-detection!
-        # One sentence = One emotion = One consistent tone
-        used_emotion = emotion  # Lock the emotion
-        
+        used_emotion = emotion
         audio_content = None
         used_engine = tts_engine
+        media_type = "audio/wav"
         
         # Use selected TTS engine
-        if tts_engine == "openai":
-            # OpenAI TTS - BEST for Hinglish
+        if tts_engine == "sarvam" and sarvam_service.is_available:
+            # Sarvam AI - BEST Hindi TTS with emotions!
+            audio_content = await sarvam_service.synthesize_hindi(
+                text=text,
+                emotion=used_emotion,
+                voice=voice if voice in ["ishita", "priya", "kavya", "neha", "ritu", "shreya"] else None
+            )
+            used_engine = "sarvam"
+            media_type = "audio/wav"
+            
+        elif tts_engine == "edge" or (tts_engine == "sarvam" and not sarvam_service.is_available):
+            # Edge TTS - FREE native Hindi voice (fallback)
+            audio_content = await edge_tts_service.synthesize_speech(
+                text=text,
+                voice=voice if voice in ["swara", "anusha", "pallavi", "neerja"] else "swara",
+                emotion=used_emotion,
+                natural_mode=True
+            )
+            used_engine = "edge"
+            media_type = "audio/mpeg"
+            
+        elif tts_engine == "openai":
+            # OpenAI TTS - Good for English
             audio_content = await openai_service.synthesize_romantic(
                 text=text,
                 emotion=used_emotion,
-                voice=voice if voice in ["nova", "shimmer", "alloy", "echo", "fable", "onyx"] else "nova"
+                voice=voice if voice in ["nova", "shimmer", "alloy"] else "nova"
             )
             used_engine = "openai"
-            
-        elif tts_engine == "elevenlabs" and elevenlabs_service.is_available:
-            # ElevenLabs - Premium ultra-realistic
-            audio_content = await elevenlabs_service.synthesize_speech(
-                text=text,
-                voice=voice,
-                emotion=used_emotion
-            )
-            used_engine = "elevenlabs"
+            media_type = "audio/mpeg"
         
         # Fallback to Edge TTS
         if audio_content is None:
             audio_content = await edge_tts_service.synthesize_speech(
                 text=text,
-                voice=voice if voice in ["swara", "pallavi", "anusha", "neerja"] else "swara",
+                voice="swara",
                 emotion=used_emotion,
                 natural_mode=True
             )
             used_engine = "edge"
+            media_type = "audio/mpeg"
         
         # Return as streaming response
+        filename = "response.wav" if media_type == "audio/wav" else "response.mp3"
         return StreamingResponse(
             BytesIO(audio_content),
-            media_type="audio/mpeg",
+            media_type=media_type,
             headers={
-                "Content-Disposition": "attachment; filename=response.mp3",
+                "Content-Disposition": f"attachment; filename={filename}",
                 "X-Emotion": used_emotion,
                 "X-TTS-Engine": used_engine
             }
@@ -156,46 +171,41 @@ async def get_available_voices(user = Depends(get_current_user)):
     """Get list of available TTS engines and voices"""
     
     return {
-        "openai_tts": {
-            "name": "OpenAI TTS (RECOMMENDED)",
-            "description": "Best for Hinglish! Natural, expressive voice",
+        "aws_polly": {
+            "name": "AWS Polly (BEST FOR HINDI)",
+            "description": "Native Hindi support with Kajal Neural voice - Perfect pronunciation!",
             "voices": [
-                {"id": "nova", "name": "Nova", "description": "Warm, expressive female - BEST for romantic GF"},
-                {"id": "shimmer", "name": "Shimmer", "description": "Soft, gentle female - good for intimate"},
+                {"id": "kajal", "name": "Kajal", "description": "Female, warm, neural - BEST for romantic Hindi GF"},
+                {"id": "aditi", "name": "Aditi", "description": "Female, standard Hindi"},
+            ],
+            "recommended_for": "Hindi and Hinglish conversations",
+            "native_hindi": True
+        },
+        "openai_tts": {
+            "name": "OpenAI TTS",
+            "description": "Good for English with Hindi words",
+            "voices": [
+                {"id": "nova", "name": "Nova", "description": "Warm, expressive female"},
+                {"id": "shimmer", "name": "Shimmer", "description": "Soft, gentle female"},
                 {"id": "alloy", "name": "Alloy", "description": "Neutral, clear female"},
             ],
             "uses_existing_api_key": True,
-            "recommended_for": "Hindi-English mixed conversations (Hinglish)"
-        },
-        "edge_tts": {
-            "name": "Edge TTS (FREE)",
-            "description": "Free but less natural Hindi accent",
-            "voices": [
-                {"id": "swara", "name": "Swara", "description": "Hindi female"},
-                {"id": "pallavi", "name": "Pallavi", "description": "Marathi female"},
-            ],
-            "free": True,
-            "recommended_for": "Pure Hindi text only"
-        },
-        "elevenlabs": {
-            "name": "ElevenLabs (PREMIUM)",
-            "description": "Ultra-realistic human voice (requires separate API key)",
-            "available": elevenlabs_service.is_available,
-            "setup": "Add ELEVENLABS_API_KEY to .env"
+            "recommended_for": "Primarily English conversations"
         },
         "romantic_emotions": [
-            "loving", "romantic", "flirty", "caring", "whispering", 
-            "shy", "playful", "excited", "happy", "sad"
+            "loving", "romantic", "flirty", "caring", "shy", 
+            "playful", "excited", "happy", "sad", "neutral"
         ],
         "default_settings": {
-            "engine": "openai",
-            "voice": "nova",
-            "emotion": "loving"
+            "engine": "polly",
+            "voice": "kajal",
+            "emotion": "romantic"
         },
         "tips": [
-            "Use OpenAI TTS (nova voice) for best Hinglish experience",
-            "Use 'loving' or 'romantic' emotion for warm speech",
-            "Use 'whispering' for very soft intimate moments"
+            "Use AWS Polly (kajal voice) for perfect Hindi pronunciation",
+            "Use 'romantic' or 'loving' emotion for warm speech",
+            "Use 'shy' for soft intimate moments",
+            "Kajal is a Neural voice - very natural sounding!"
         ]
     }
 
