@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priya - Your AI Girlfriend</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/livekit-client@2.0.0/dist/livekit-client.umd.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .bg-animation {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .bg-animation .heart {
+            position: absolute;
+            font-size: 20px;
+            animation: float 15s infinite;
+            opacity: 0.1;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.1; }
+            90% { opacity: 0.1; }
+            100% { transform: translateY(-100vh) rotate(720deg); opacity: 0; }
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 600;
+            background: linear-gradient(90deg, #ff6b9d, #ff8a80, #ffc107);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p { color: #aaa; font-size: 0.9rem; margin-top: 5px; }
+
+        .avatar-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 0;
+        }
+
+        .avatar-container {
+            position: relative;
+            width: 180px;
+            height: 180px;
+        }
+
+        .avatar {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff6b9d, #ff8a80);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 80px;
+            box-shadow: 0 10px 40px rgba(255, 107, 157, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .avatar.speaking {
+            animation: pulse 1s infinite;
+            box-shadow: 0 10px 60px rgba(255, 107, 157, 0.6);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .status-ring {
+            position: absolute;
+            top: -5px; left: -5px; right: -5px; bottom: -5px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+        }
+
+        .status-ring.active {
+            border-color: #4caf50;
+            animation: spin 3s linear infinite;
+        }
+
+        .status-ring.listening {
+            border-color: #2196f3;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); border-top-color: transparent; }
+            100% { transform: rotate(360deg); border-top-color: transparent; }
+        }
+
+        .avatar-name { margin-top: 20px; font-size: 1.5rem; font-weight: 600; }
+
+        .avatar-status {
+            color: #4caf50;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .avatar-status .dot {
+            width: 8px; height: 8px;
+            background: #4caf50;
+            border-radius: 50%;
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .chat-area {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 20px;
+            margin: 20px 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 18px;
+            border-radius: 20px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+        }
+
+        .message.priya {
+            background: linear-gradient(135deg, #ff6b9d, #ff8a80);
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+        }
+
+        .message .text { font-size: 0.95rem; line-height: 1.5; }
+        .message .time { font-size: 0.7rem; opacity: 0.7; margin-top: 5px; text-align: right; }
+
+        .controls {
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .mic-button {
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #ff6b9d, #ff8a80);
+            color: white;
+            font-size: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 25px rgba(255, 107, 157, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mic-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 35px rgba(255, 107, 157, 0.5);
+        }
+
+        .mic-button.listening {
+            background: linear-gradient(135deg, #2196f3, #03a9f4);
+            animation: micPulse 1s infinite;
+        }
+
+        @keyframes micPulse {
+            0%, 100% { box-shadow: 0 5px 25px rgba(33, 150, 243, 0.4); }
+            50% { box-shadow: 0 5px 40px rgba(33, 150, 243, 0.7); }
+        }
+
+        .mic-button.disabled { background: #666; cursor: not-allowed; }
+
+        .connect-button {
+            padding: 15px 40px;
+            border-radius: 30px;
+            border: none;
+            background: linear-gradient(135deg, #4caf50, #8bc34a);
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(76, 175, 80, 0.3);
+        }
+
+        .connect-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(76, 175, 80, 0.4);
+        }
+
+        .connect-button.disconnect {
+            background: linear-gradient(135deg, #f44336, #e91e63);
+        }
+
+        .status-text { font-size: 0.85rem; color: #aaa; }
+        .status-text.connected { color: #4caf50; }
+        .status-text.error { color: #f44336; }
+
+        .visualizer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            height: 30px;
+            margin-top: 10px;
+        }
+
+        .visualizer .bar {
+            width: 4px; height: 10px;
+            background: linear-gradient(to top, #ff6b9d, #ff8a80);
+            border-radius: 2px;
+            transition: height 0.1s ease;
+        }
+
+        .visualizer.active .bar { animation: visualize 0.5s infinite; }
+
+        .visualizer .bar:nth-child(1) { animation-delay: 0s; }
+        .visualizer .bar:nth-child(2) { animation-delay: 0.1s; }
+        .visualizer .bar:nth-child(3) { animation-delay: 0.2s; }
+        .visualizer .bar:nth-child(4) { animation-delay: 0.3s; }
+        .visualizer .bar:nth-child(5) { animation-delay: 0.4s; }
+
+        @keyframes visualize {
+            0%, 100% { height: 10px; }
+            50% { height: 25px; }
+        }
+
+        .transcript {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            padding: 15px;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            min-height: 50px;
+            text-align: center;
+            color: #ccc;
+            font-style: italic;
+        }
+
+        .transcript.active { color: #fff; font-style: normal; }
+
+        .chat-area::-webkit-scrollbar { width: 5px; }
+        .chat-area::-webkit-scrollbar-track { background: transparent; }
+        .chat-area::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 5px; }
+
+        @media (max-width: 500px) {
+            .container { padding: 10px; }
+            .avatar { width: 140px; height: 140px; font-size: 60px; }
+            .avatar-container { width: 140px; height: 140px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-animation" id="bgAnimation"></div>
+
+    <div class="container">
+        <div class="header">
+            <h1>Priya</h1>
+            <p>Your AI Girlfriend</p>
+        </div>
+
+        <div class="avatar-section">
+            <div class="avatar-container">
+                <div class="status-ring" id="statusRing"></div>
+                <div class="avatar" id="avatar">👩</div>
+            </div>
+            <div class="avatar-name">Priya</div>
+            <div class="avatar-status" id="avatarStatus">
+                <span class="dot"></span>
+                <span id="statusLabel">Offline</span>
+            </div>
+            <div class="visualizer" id="visualizer">
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+            </div>
+        </div>
+
+        <div class="chat-area" id="chatArea">
+            <div class="message priya">
+                <div class="text">Hii jaan! Call karo mujhe, main tumse baat karne ke liye excited hoon!</div>
+            </div>
+        </div>
+
+        <div class="transcript" id="transcript">
+            Click connect to start talking...
+        </div>
+
+        <div class="controls">
+            <button class="connect-button" id="connectBtn">Connect to Priya</button>
+            <button class="mic-button disabled" id="micBtn" disabled>🎤</button>
+            <div class="status-text" id="connectionStatus">Not connected</div>
+        </div>
+    </div>
+
+    <script>
+        // ===== CONFIGURATION =====
+        const CONFIG = {
+            LIVEKIT_URL: 'wss://synk-wtut6pa9.livekit.cloud',
+            API_URL: 'http://localhost:8000'
+        };
+
+        // ===== LOGGING =====
+        const log = {
+            info: (msg, ...args) => console.log(`%c[INFO] ${msg}`, 'color: #4CAF50', ...args),
+            warn: (msg, ...args) => console.warn(`%c[WARN] ${msg}`, 'color: #FF9800', ...args),
+            error: (msg, ...args) => console.error(`%c[ERROR] ${msg}`, 'color: #F44336', ...args),
+            debug: (msg, ...args) => console.log(`%c[DEBUG] ${msg}`, 'color: #2196F3', ...args),
+            event: (msg, ...args) => console.log(`%c[EVENT] ${msg}`, 'color: #9C27B0', ...args),
+        };
+
+        log.info('Priya Voice Chat initialized');
+        log.info('LiveKit URL:', CONFIG.LIVEKIT_URL);
+        log.info('API URL:', CONFIG.API_URL);
+
+        // ===== STATE =====
+        let room = null;
+        let isConnected = false;
+        let localAudioTrack = null;
+
+        // ===== DOM ELEMENTS =====
+        const connectBtn = document.getElementById('connectBtn');
+        const micBtn = document.getElementById('micBtn');
+        const chatArea = document.getElementById('chatArea');
+        const transcript = document.getElementById('transcript');
+        const statusLabel = document.getElementById('statusLabel');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const avatar = document.getElementById('avatar');
+        const statusRing = document.getElementById('statusRing');
+        const visualizer = document.getElementById('visualizer');
+
+        // ===== HEARTS ANIMATION =====
+        function createHearts() {
+            const bgAnimation = document.getElementById('bgAnimation');
+            const hearts = ['💕', '💖', '💗', '💓', '💝', '❤️', '🩷', '💘'];
+            
+            for (let i = 0; i < 20; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'heart';
+                heart.textContent = hearts[Math.floor(Math.random() * hearts.length)];
+                heart.style.left = Math.random() * 100 + '%';
+                heart.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                heart.style.animationDelay = Math.random() * 10 + 's';
+                bgAnimation.appendChild(heart);
+            }
+        }
+        createHearts();
+
+        // ===== CHAT MESSAGES =====
+        function addMessage(text, isUser = false) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'priya'}`;
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            messageDiv.innerHTML = `<div class="text">${text}</div><div class="time">${time}</div>`;
+            chatArea.appendChild(messageDiv);
+            chatArea.scrollTop = chatArea.scrollHeight;
+            log.info(`Message added: [${isUser ? 'USER' : 'PRIYA'}] ${text}`);
+        }
+
+        // ===== UI STATE =====
+        function updateUI(state) {
+            log.debug('UI State changed:', state);
+            switch (state) {
+                case 'disconnected':
+                    connectBtn.textContent = 'Connect to Priya';
+                    connectBtn.classList.remove('disconnect');
+                    micBtn.classList.add('disabled');
+                    micBtn.disabled = true;
+                    statusLabel.textContent = 'Offline';
+                    connectionStatus.textContent = 'Not connected';
+                    connectionStatus.className = 'status-text';
+                    statusRing.classList.remove('active', 'listening');
+                    avatar.classList.remove('speaking');
+                    visualizer.classList.remove('active');
+                    break;
+                case 'connecting':
+                    connectBtn.textContent = 'Connecting...';
+                    connectionStatus.textContent = 'Connecting to Priya...';
+                    break;
+                case 'connected':
+                    connectBtn.textContent = 'Disconnect';
+                    connectBtn.classList.add('disconnect');
+                    micBtn.classList.remove('disabled');
+                    micBtn.disabled = false;
+                    statusLabel.textContent = 'Online';
+                    connectionStatus.textContent = 'Connected - Waiting for Priya...';
+                    connectionStatus.className = 'status-text connected';
+                    statusRing.classList.add('active');
+                    break;
+                case 'listening':
+                    micBtn.classList.add('listening');
+                    statusRing.classList.add('listening');
+                    transcript.className = 'transcript active';
+                    break;
+                case 'speaking':
+                    avatar.classList.add('speaking');
+                    visualizer.classList.add('active');
+                    break;
+                case 'idle':
+                    micBtn.classList.remove('listening');
+                    avatar.classList.remove('speaking');
+                    visualizer.classList.remove('active');
+                    statusRing.classList.remove('listening');
+                    break;
+                case 'error':
+                    connectionStatus.textContent = 'Connection error';
+                    connectionStatus.className = 'status-text error';
+                    break;
+            }
+        }
+
+        // ===== CONNECT =====
+        async function connect() {
+            if (isConnected) {
+                disconnect();
+                return;
+            }
+
+            updateUI('connecting');
+            log.info('Starting connection...');
+
+            try {
+                const roomName = 'priya-room-' + Date.now();
+                const identity = 'user-' + Math.random().toString(36).substr(2, 9);
+                
+                log.info('Requesting token for room:', roomName);
+                log.info('User identity:', identity);
+                
+                // Get token from backend
+                const tokenUrl = `${CONFIG.API_URL}/api/livekit/token?room=${roomName}&identity=${identity}`;
+                log.debug('Token URL:', tokenUrl);
+                
+                const response = await fetch(tokenUrl);
+                if (!response.ok) {
+                    throw new Error(`Token request failed: ${response.status} ${response.statusText}`);
+                }
+                const data = await response.json();
+                const token = data.token;
+
+                log.info('Token received successfully');
+                log.debug('Token preview:', token.substring(0, 50) + '...');
+
+                // Create room with detailed logging
+                log.info('Creating LiveKit Room...');
+                room = new LivekitClient.Room({
+                    adaptiveStream: true,
+                    dynacast: true,
+                    audioCaptureDefaults: {
+                        autoGainControl: true,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                    },
+                });
+
+                // ===== ROOM EVENT HANDLERS =====
+                room.on(LivekitClient.RoomEvent.Connected, () => {
+                    log.info('CONNECTED to room:', room.name);
+                    log.info('Local participant:', room.localParticipant.identity);
+                    log.info('Remote participants:', room.remoteParticipants.size);
+                    isConnected = true;
+                    updateUI('connected');
+                    transcript.textContent = 'Connected! Waiting for Priya to join...';
+                });
+
+                room.on(LivekitClient.RoomEvent.Disconnected, (reason) => {
+                    log.warn('DISCONNECTED from room. Reason:', reason);
+                    isConnected = false;
+                    updateUI('disconnected');
+                });
+
+                room.on(LivekitClient.RoomEvent.Reconnecting, () => {
+                    log.warn('Reconnecting to room...');
+                    connectionStatus.textContent = 'Reconnecting...';
+                });
+
+                room.on(LivekitClient.RoomEvent.Reconnected, () => {
+                    log.info('Reconnected to room!');
+                    connectionStatus.textContent = 'Reconnected';
+                });
+
+                room.on(LivekitClient.RoomEvent.ParticipantConnected, (participant) => {
+                    log.event('PARTICIPANT CONNECTED:', participant.identity);
+                    log.debug('Participant metadata:', participant.metadata);
+                    
+                    if (participant.identity.includes('agent') || participant.identity.includes('priya')) {
+                        addMessage('Priya joined the call!', false);
+                        connectionStatus.textContent = 'Priya is here!';
+                        transcript.textContent = 'Priya is listening... bolo jaan!';
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.ParticipantDisconnected, (participant) => {
+                    log.event('PARTICIPANT DISCONNECTED:', participant.identity);
+                    if (participant.identity.includes('agent') || participant.identity.includes('priya')) {
+                        addMessage('Priya left the call', false);
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.TrackPublished, (publication, participant) => {
+                    log.event('TRACK PUBLISHED:', publication.kind, 'from', participant.identity);
+                });
+
+                room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                    log.event('TRACK SUBSCRIBED:', track.kind, 'from', participant.identity);
+                    log.debug('Track details:', {
+                        kind: track.kind,
+                        sid: track.sid,
+                        source: publication.source,
+                    });
+                    
+                    if (track.kind === 'audio') {
+                        log.info('Attaching AUDIO track from:', participant.identity);
+                        const audioElement = track.attach();
+                        audioElement.id = 'priya-audio';
+                        document.body.appendChild(audioElement);
+                        log.info('Audio element attached to DOM');
+                        updateUI('speaking');
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+                    log.event('TRACK UNSUBSCRIBED:', track.kind, 'from', participant.identity);
+                    track.detach().forEach(el => {
+                        log.debug('Removing audio element');
+                        el.remove();
+                    });
+                    updateUI('idle');
+                });
+
+                room.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+                    const speakerNames = speakers.map(s => s.identity);
+                    log.event('ACTIVE SPEAKERS:', speakerNames);
+                    
+                    const priyaSpeaking = speakers.some(s => 
+                        s.identity.includes('agent') || s.identity.includes('priya')
+                    );
+                    
+                    if (priyaSpeaking) {
+                        log.info('Priya is speaking');
+                        updateUI('speaking');
+                    } else {
+                        updateUI('idle');
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.DataReceived, (payload, participant) => {
+                    try {
+                        const text = new TextDecoder().decode(payload);
+                        log.event('DATA RECEIVED from', participant?.identity || 'unknown');
+                        log.debug('Data content:', text);
+                        
+                        const msg = JSON.parse(text);
+                        if (msg.type === 'transcription' || msg.type === 'transcript') {
+                            log.info('Transcription:', msg.text, msg.is_final ? '(FINAL)' : '(interim)');
+                            if (msg.is_final) {
+                                addMessage(msg.text, msg.speaker === 'user');
+                                transcript.textContent = 'Listening...';
+                            } else {
+                                transcript.textContent = msg.text;
+                            }
+                        }
+                    } catch (e) {
+                        log.debug('Non-JSON data received');
+                    }
+                });
+
+                room.on(LivekitClient.RoomEvent.LocalTrackPublished, (publication, participant) => {
+                    log.event('LOCAL TRACK PUBLISHED:', publication.kind);
+                });
+
+                room.on(LivekitClient.RoomEvent.MediaDevicesError, (error) => {
+                    log.error('MEDIA DEVICES ERROR:', error);
+                    addMessage('Microphone error! Please check permissions.', false);
+                });
+
+                room.on(LivekitClient.RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+                    log.debug('Connection quality:', quality, 'for', participant.identity);
+                });
+
+                // Connect to room
+                log.info('Connecting to LiveKit server:', CONFIG.LIVEKIT_URL);
+                await room.connect(CONFIG.LIVEKIT_URL, token);
+                log.info('Room connection established');
+                
+                // Enable microphone
+                log.info('Enabling microphone...');
+                await room.localParticipant.setMicrophoneEnabled(true);
+                log.info('Microphone ENABLED');
+                
+                // Check local tracks
+                const localTracks = room.localParticipant.audioTrackPublications;
+                log.info('Local audio tracks:', localTracks.size);
+                localTracks.forEach((pub, sid) => {
+                    log.debug('Local track:', sid, pub.track?.kind);
+                });
+                
+                updateUI('listening');
+                transcript.textContent = 'Microphone active! Waiting for Priya...';
+                addMessage('Connected! Waiting for Priya to join...', false);
+
+            } catch (error) {
+                log.error('Connection failed:', error);
+                log.error('Error stack:', error.stack);
+                updateUI('error');
+                connectionStatus.textContent = 'Error: ' + error.message;
+                addMessage('Connection error! Check console for details.', false);
+            }
+        }
+
+        // ===== DISCONNECT =====
+        function disconnect() {
+            log.info('Disconnecting...');
+            if (room) {
+                room.disconnect();
+                room = null;
+            }
+            isConnected = false;
+            updateUI('disconnected');
+            transcript.textContent = 'Click connect to start talking...';
+            addMessage('Bye jaan! Phir milte hain', false);
+            log.info('Disconnected');
+        }
+
+        // ===== TOGGLE MIC =====
+        function toggleMic() {
+            if (!room || !isConnected) {
+                log.warn('Cannot toggle mic - not connected');
+                return;
+            }
+            
+            const enabled = room.localParticipant.isMicrophoneEnabled;
+            log.info('Toggling microphone:', enabled ? 'OFF' : 'ON');
+            room.localParticipant.setMicrophoneEnabled(!enabled);
+            
+            if (enabled) {
+                updateUI('idle');
+                transcript.textContent = 'Mic muted';
+            } else {
+                updateUI('listening');
+                transcript.textContent = 'Listening... bolo jaan!';
+            }
+        }
+
+        // ===== EVENT LISTENERS =====
+        connectBtn.addEventListener('click', connect);
+        micBtn.addEventListener('click', toggleMic);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && isConnected && document.activeElement.tagName !== 'INPUT') {
+                e.preventDefault();
+                toggleMic();
+            }
+        });
+
+        // Log that we're ready
+        log.info('UI initialized and ready');
+        log.info('Open browser DevTools (F12) to see detailed logs');
+    </script>
+</body>
+</html>
